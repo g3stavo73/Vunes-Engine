@@ -1,0 +1,10 @@
+[package]
+name = "vunes-render"
+description = "Vunes Engine 2D rendering abstractions and software backend."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+vunes-core.workspace = true

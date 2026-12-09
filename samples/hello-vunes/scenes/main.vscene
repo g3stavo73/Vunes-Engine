@@ -1,0 +1,51 @@
+{
+  "format": "vunes.scene/v1",
+  "name": "main",
+  "entities": [
+    {
+      "id": 1,
+      "name": "Ground",
+      "transform": {
+        "position": { "x": 160.0, "y": 180.0 },
+        "rotation": 0.0,
+        "scale": { "x": 1.0, "y": 1.0 }
+      },
+      "sprite": {
+        "texture": "ground.png",
+        "size": { "x": 320.0, "y": 40.0 },
+        "layer": 0,
+        "color": { "r": 0.35, "g": 0.35, "b": 0.4, "a": 1.0 },
+        "visible": true
+      }
+    },
+    {
+      "id": 2,
+      "name": "Player",
+      "transform": {
+        "position": { "x": 160.0, "y": 140.0 },
+        "rotation": 0.0,
+        "scale": { "x": 1.0, "y": 1.0 }
+      },
+      "sprite": {
+        "texture": "player.png",
+        "size": { "x": 32.0, "y": 32.0 },
+        "layer": 1,
+        "color": { "r": 1.0, "g": 1.0, "b": 1.0, "a": 1.0 },
+        "visible": true
+      },
+      "script": {
+        "assembly": "Game.dll",
+        "type_name": "Game.PlayerController"
+      }
+    },
+    {
+      "id": 3,
+      "name": "Camera",
+      "transform": {
+        "position": { "x": 160.0, "y": 90.0 },
+        "rotation": 0.0,
+        "scale": { "x": 1.0, "y": 1.0 }
+      }
+    }
+  ]
+}

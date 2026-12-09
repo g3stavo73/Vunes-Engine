@@ -1,0 +1,8 @@
+{
+  "format": "vunes.project/v1",
+  "name": "Hello Vunes",
+  "version": "0.1.0",
+  "scenes_dir": "scenes",
+  "scripts_dir": "scripts",
+  "main_scene": "main.vscene"
+}

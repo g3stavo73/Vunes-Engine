@@ -1,0 +1,13 @@
+[package]
+name = "vunes-core"
+description = "Vunes Engine core: entities, scenes, time, input, assets and project model."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+hecs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
