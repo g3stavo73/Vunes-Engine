@@ -27,11 +27,17 @@
 
 ## Vunes-Engine (repo atual)
 
-- `/workspace/project/Vunes-Engine`, criado 2026-12-09, Apache-2.0, ainda vazio (LICENSE + README). Sem decisões técnicas; 2D vs 3D é a pergunta nº 1.
+- `/workspace/project/Vunes-Engine`, Apache-2.0, branch `main`. Fundação M0 entregue em 2026-12-09 (commits `95f39f7`, `4594862`; CI runs 48231097454 e 48233384154, ambos success).
+- Stack definida pelo usuário: engine 2D, core Rust, jogos/scripting em C#, editor desktop C#, MCP server próprio. 53 testes Rust + 6 testes C#; `cargo clippy -D warnings` limpo.
+- Layout: `crates/vunes-core` (hecs, cenas, tempo, input, assets, projeto), `crates/vunes-render` (backend software), `crates/vunes-ffi` (C ABI panic-safe), `crates/vunes-mcp` (stdio JSON-RPC, 8 tools, 3 resources), `dotnet/Vunes.Runtime` (P/Invoke), `dotnet/Vunes.Tests`, `samples/hello-vunes`.
+- Decisões em `docs/adr/`: 0001 C ABI/P-Invoke em vez de embutir CoreCLR (divergência registrada do Gemini, revisitar no M2); 0002 renderer software primeiro; 0003 MCP Rust stdio com `confirm:true` e escrita atômica; 0004 JSON `vunes.scene/v1` e `vunes.project/v1`.
+- Ambiente: Rust 1.100 em `~/.cargo/bin`, .NET SDK 8.0.428 em `~/.dotnet`; CLI .NET precisa de `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` (sem libicu). `dotnet test` acha `libvunes_ffi` subindo até `target/debug`; `VUNES_NATIVE_LIB` sobrescreve.
+- Próximo marco M1: janela/input (winit ou SDL3), backend GPU atrás de `Renderer2D`, texturas, áudio e player. M2 scripting host; M3 editor Avalonia; M4 MCP expandido.
+- Papéis (docs/team.md): OpenHands executa/testa/commita; Gemini arquiteto-revisor com acesso ao repo; Qwen 14B revisor de diffs local. Qwen é fraco em estratégia e revisão profunda: em 2026-12-09 revisou `project.rs` e não achou bug concreto (só descreveu o código).
 - Parceria Gemini ativa (pedido do usuário em 2026-12-09): consultar em toda dúvida/bloqueio. Helper `scripts/ask-gemini.py`; contexto fixo `.openhands/gemini/context.md`; transcript `.openhands/gemini/transcript.md` (gitignored); chave em `~/.vunes/gemini.key` (600, fora do repo) ou `GEMINI_API_KEY`.
 - Modelos: `gemini-3.1-pro-preview` sem cota (429); `gemini-2.5-flash` deu 503; `gemini-3.8-flash` funciona. O script faz fallback automático.
 - Protocolo pedido pelo Gemini: enviar objetivo, restrições, evidência (logs exatos) e hipótese; ele questiona premissas e atua como advogado do diabo contra overengineering.
-- Primeira consulta (2026-12-09): v0.1 2D, C++20, SDL3/Sokol, EnTT, GLM, miniaudio, ImGui; sem editor standalone, scripting, 3D ou Vulkan cru; jogo jogável nos 90 dias; CI na semana 1.
+- Consulta antiga (superada pelo brief do usuário): v0.1 2D em C++20/SDL3. A direção atual é Rust + C# (ver acima).
 - Gemini agora tem acesso ao repo por function calling (`list_files`, `read_file`, `grep`) em `scripts/ask-gemini.py`; bloqueia `.git`, binários e arquivos de segredo. Testado: leu AGENTS.md/README sozinho.
 - Terceira opinião local (grátis): Qwen2.5-Coder-14B-Instruct Q4_K_M em `/var/tmp/models/qwen2.5-coder-14b-q4km.gguf` (8,37 GiB, ~3,8 tok/s em 4 vCPU) e 7B Q4_K_M (4,36 GiB, ~5,9 tok/s). llama.cpp b13091 em `/var/tmp/llama/llama-b13091`. Scripts: `scripts/ask-qwen.py`, `scripts/qwen-server.sh` (porta 8081), `scripts/setup-qwen.sh`.
 - O Qwen 40B IQ2_M original foi descartado (13,8 GiB, lento/pesado) e apagado. `/var/tmp` é efêmero: rodar `scripts/setup-qwen.sh` após recriar o container.
