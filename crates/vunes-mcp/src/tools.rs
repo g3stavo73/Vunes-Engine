@@ -191,7 +191,7 @@ fn scene_create(args: &Value) -> Result<String, String> {
         .unwrap_or("scene")
         .to_string();
     let scene = Scene::new(name);
-    project.save_scene(&path, &scene)?;
+    project.create_scene_file(&path, &scene)?;
     Ok(json!({ "created": scene_name, "format": SCENE_FORMAT }).to_string())
 }
 
@@ -203,8 +203,8 @@ fn entity_create(args: &Value) -> Result<String, String> {
     if name.trim().is_empty() {
         return Err("entity name is empty".to_string());
     }
-    let x = number_arg(args, "x").unwrap_or(0.0);
-    let y = number_arg(args, "y").unwrap_or(0.0);
+    let x = number_arg(args, "x")?.unwrap_or(0.0);
+    let y = number_arg(args, "y")?.unwrap_or(0.0);
     let id = scene
         .entities
         .iter()
@@ -236,19 +236,19 @@ fn entity_set_transform(args: &Value) -> Result<String, String> {
         .iter_mut()
         .find(|entity| entity.id == id)
         .ok_or_else(|| format!("entity {id} does not exist"))?;
-    if let Some(x) = number_arg(args, "x") {
+    if let Some(x) = number_arg(args, "x")? {
         entity.transform.position.x = x;
     }
-    if let Some(y) = number_arg(args, "y") {
+    if let Some(y) = number_arg(args, "y")? {
         entity.transform.position.y = y;
     }
-    if let Some(rotation) = number_arg(args, "rotation") {
+    if let Some(rotation) = number_arg(args, "rotation")? {
         entity.transform.rotation = rotation;
     }
-    if let Some(scale_x) = number_arg(args, "scale_x") {
+    if let Some(scale_x) = number_arg(args, "scale_x")? {
         entity.transform.scale.x = scale_x;
     }
-    if let Some(scale_y) = number_arg(args, "scale_y") {
+    if let Some(scale_y) = number_arg(args, "scale_y")? {
         entity.transform.scale.y = scale_y;
     }
     let transform = entity.transform;
@@ -293,11 +293,20 @@ fn str_arg<'a>(args: &'a Value, key: &str) -> Result<&'a str, String> {
         .ok_or_else(|| format!("missing string argument: {key}"))
 }
 
-fn number_arg(args: &Value, key: &str) -> Option<f32> {
-    args.get(key)
-        .and_then(Value::as_f64)
-        .map(|value| value as f32)
-        .filter(|value| value.is_finite())
+fn number_arg(args: &Value, key: &str) -> Result<Option<f32>, String> {
+    match args.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => {
+            let number = value
+                .as_f64()
+                .ok_or_else(|| format!("{key} must be a number"))? as f32;
+            if number.is_finite() {
+                Ok(Some(number))
+            } else {
+                Err(format!("{key} must be finite"))
+            }
+        }
+    }
 }
 
 fn integer_arg(args: &Value, key: &str) -> Result<u64, String> {

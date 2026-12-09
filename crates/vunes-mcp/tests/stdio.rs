@@ -197,6 +197,19 @@ fn rejects_path_traversal() {
 }
 
 #[test]
+fn rejects_non_numeric_transform_values() {
+    let project = temp_project();
+    let (text, is_error) = tool(
+        &project,
+        "vunes_entity_create",
+        json!({ "project": project, "scene": "main.vscene", "name": "Player", "x": "left", "confirm": true }),
+    );
+    assert!(is_error);
+    assert!(text.contains("x must be a number"));
+    fs::remove_dir_all(project).ok();
+}
+
+#[test]
 fn resources_expose_format_docs() {
     let project = temp_project();
     let response = request(

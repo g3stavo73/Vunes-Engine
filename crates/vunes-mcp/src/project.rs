@@ -82,6 +82,19 @@ impl Project {
         Ok((path, scene))
     }
 
+    /// Creates a new scene file without ever overwriting an existing one.
+    pub fn create_scene_file(&self, path: &Path, scene: &Scene) -> Result<(), String> {
+        scene.validate().map_err(|error| error.to_string())?;
+        let json = scene.to_json().map_err(|error| error.to_string())?;
+        let tmp = path.with_extension(format!("vscene.{}.tmp", std::process::id()));
+        fs::write(&tmp, json)
+            .map_err(|error| format!("cannot write {}: {error}", tmp.display()))?;
+        let result = fs::hard_link(&tmp, path)
+            .map_err(|error| format!("cannot create {}: {error}", path.display()));
+        let _ = fs::remove_file(&tmp);
+        result
+    }
+
     pub fn save_scene(&self, path: &Path, scene: &Scene) -> Result<(), String> {
         scene.validate().map_err(|error| error.to_string())?;
         let json = scene.to_json().map_err(|error| error.to_string())?;
@@ -118,7 +131,7 @@ impl Project {
 }
 
 fn write_atomic(path: &Path, contents: &str) -> Result<(), String> {
-    let tmp = path.with_extension("vscene.tmp");
+    let tmp = path.with_extension(format!("vscene.{}.tmp", std::process::id()));
     fs::write(&tmp, contents)
         .map_err(|error| format!("cannot write {}: {error}", tmp.display()))?;
     fs::rename(&tmp, path).map_err(|error| format!("cannot replace {}: {error}", path.display()))
