@@ -6,7 +6,7 @@ scope and priorities.
 | Member | Best at | Limits | Role |
 | --- | --- | --- | --- |
 | **OpenHands** (executor) | Editing the repo, running compilers and tests, git, wiring crates and projects, verifying claims with real output | Single context window; must not invent APIs | Lead implementer. Writes code, builds, tests, commits. |
-| **Antigravity** (architect/reviewer) | System-level trade-offs, scope control, spotting unrealistic plans; reads the repository and plans in headless mode | Needs a Gemini API key or a prior interactive Google login; network latency | Second opinion on architecture and scope. Reviews before large changes. |
+| **Antigravity** (architect/reviewer) | System-level trade-offs, scope control, spotting unrealistic plans; plans in headless mode with the repository checked out | Needs a Gemini API key or a prior interactive Google login; headless tool use requires allow-rules | Second opinion on architecture and scope. Reviews before large changes. |
 | **GLM-5.3-Flash** (cloud reviewer) | Deep review of code and plans, 1M context, strong coding; can take several files at once | Needs an API key and network; costs cents per review | Third opinion on diffs and design. Receives files via `scripts/ask-glm.py --files`. |
 | **Qwen 2.5 Coder 14B** (offline fallback) | Free, offline, no key: quick Rust/C# idiom checks | 3.8 tok/s, no tools, weak at strategy | Fallback when there is no network or key. |
 
@@ -27,6 +27,13 @@ scope and priorities.
    `cargo test --workspace`, `dotnet test`, plus a real run when the change is
    user-visible.
 6. **Commit** — OpenHands commits and pushes to the working branch.
+
+## Headless permissions
+
+`agy -p` cannot answer permission prompts. Reviews therefore attach the files
+with `--files` and instruct the agent not to use tools. Repo exploration requires
+`permissions.allow` rules in the agy settings; do not use
+`--dangerously-skip-permissions` on the shared repository.
 
 ## Decision rights
 

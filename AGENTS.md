@@ -15,8 +15,14 @@ echo "contexto longo + pergunta" | ./scripts/ask-antigravity.py -
 ```
 
 - Instalado em `~/.local/bin/agy` (v1.5.27). Reinstale com o script oficial se o container for recriado.
-- Em headless ele exige `GEMINI_API_KEY` (modelProvider=gemini). Sem chave, o script falha rapido com instrucao.
+- Login feito nesta maquina (conta g3stavo73@gmail.com, cota Starter); token em
+  `~/.gemini/antigravity-cli/antigravity-oauth-token`. Se sumir, rode o login
+  interativo ou defina `GEMINI_API_KEY`.
 - Roda em `--mode plan` por padrao: analisa e recomenda, nao edita arquivos.
+- Em headless, ferramentas de leitura/execucao exigem permissao que nao pode ser
+  perguntada. Anexe os arquivos com `--files` (o wrapper ja instrui a nao usar
+  ferramentas). Para o agente explorar o repo sozinho, configure
+  `permissions.allow` no settings do agy.
 - Contexto fixo em `.openhands/antigravity/context.md`; transcript em `.openhands/antigravity/transcript.md` (gitignored).
 - Traga a resposta separada da sua conclusao, e diga onde concorda ou diverge.
 

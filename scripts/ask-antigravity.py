@@ -3,8 +3,8 @@
 
 O `agy` e' o agente oficial do Google Antigravity: roda em modo plano (sem
 editar arquivos), le o repositorio e responde. Em ambiente headless ele usa
-GEMINI_API_KEY com modelProvider=gemini; com login interativo previo, usa as
-credenciais em cache.
+GEMINI_API_KEY com modelProvider=gemini ou as credenciais salvas por um login
+interativo previo (~/.gemini/antigravity-cli/antigravity-oauth-token).
 
 Uso:
     ./scripts/ask-antigravity.py "sua pergunta"
@@ -75,7 +75,8 @@ def main() -> int:
     if not prompt:
         parser.error("pergunta vazia")
 
-    if not os.environ.get("GEMINI_API_KEY") and not args.interactive:
+    cached_token = pathlib.Path.home() / ".gemini" / "antigravity-cli" / "antigravity-oauth-token"
+    if not os.environ.get("GEMINI_API_KEY") and not cached_token.exists() and not args.interactive:
         raise SystemExit(
             "GEMINI_API_KEY ausente. Em headless o agy exige a chave "
             "(export GEMINI_API_KEY=...) ou um login interativo previo. "
@@ -88,6 +89,8 @@ def main() -> int:
     attached = [name.strip() for name in args.files.split(",") if name.strip()]
     for rel in attached:
         parts.append(f"### Arquivo: {rel}\n\n```\n{read_repo_file(rel)}\n```")
+    if attached:
+        parts.append("Analise apenas o conteúdo dos arquivos anexados; não use ferramentas de leitura nem execute comandos.")
     parts.append(prompt)
     full_prompt = "\n\n---\n\n".join(parts)
 

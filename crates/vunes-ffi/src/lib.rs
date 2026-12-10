@@ -34,7 +34,8 @@ fn version_string() -> &'static CStr {
 }
 
 /// # Safety
-/// Returns a pointer that must be released with `vunes_string_free`.
+/// Returns a borrowed pointer valid for the process lifetime. It must not be
+/// passed to `vunes_string_free`.
 #[no_mangle]
 pub extern "C" fn vunes_version() -> *const c_char {
     version_string().as_ptr()
@@ -76,28 +77,35 @@ pub unsafe extern "C" fn vunes_engine_destroy(handle: *mut VunesEngine) {
     let _ = catch_unwind(AssertUnwindSafe(|| drop(Box::from_raw(handle))));
 }
 
-unsafe fn engine_mut<'a>(handle: *mut VunesEngine) -> Option<&'a mut VunesEngine> {
-    handle.as_mut()
+unsafe fn with_engine<T>(
+    handle: *mut VunesEngine,
+    default: T,
+    body: impl FnOnce(&mut VunesEngine) -> T,
+) -> T {
+    let Some(handle) = handle.as_mut() else {
+        return default;
+    };
+    match catch_unwind(AssertUnwindSafe(|| body(handle))) {
+        Ok(value) => value,
+        Err(_) => {
+            handle.set_error("panic while executing an engine call");
+            default
+        }
+    }
 }
 
 /// # Safety
 /// `handle` must be a valid engine pointer and every pointer argument must be null or valid for its documented use.
 #[no_mangle]
 pub unsafe extern "C" fn vunes_engine_tick(handle: *mut VunesEngine, delta: f32) -> u32 {
-    let Some(handle) = engine_mut(handle) else {
-        return 0;
-    };
-    catch_unwind(AssertUnwindSafe(|| handle.engine.tick(delta))).unwrap_or(0)
+    with_engine(handle, 0, |handle| handle.engine.tick(delta))
 }
 
 /// # Safety
 /// `handle` must be a valid engine pointer and every pointer argument must be null or valid for its documented use.
 #[no_mangle]
 pub unsafe extern "C" fn vunes_engine_entity_count(handle: *mut VunesEngine) -> u32 {
-    let Some(handle) = engine_mut(handle) else {
-        return 0;
-    };
-    handle.engine.world().len() as u32
+    with_engine(handle, 0, |handle| handle.engine.world().len() as u32)
 }
 
 /// Returns the new entity id, or 0 on failure.
@@ -105,35 +113,33 @@ pub unsafe extern "C" fn vunes_engine_entity_count(handle: *mut VunesEngine) -> 
 /// `handle` must be a valid engine pointer and every pointer argument must be null or valid for its documented use.
 #[no_mangle]
 pub unsafe extern "C" fn vunes_engine_spawn(handle: *mut VunesEngine, name: *const c_char) -> u64 {
-    let Some(handle) = engine_mut(handle) else {
-        return 0;
-    };
-    let Some(name) = c_string(name) else {
-        handle.set_error("entity name is null or not valid UTF-8");
-        return 0;
-    };
-    if name.trim().is_empty() {
-        handle.set_error("entity name is empty");
-        return 0;
-    }
-    handle.clear_error();
-    handle.engine.spawn(name)
+    with_engine(handle, 0, |handle| {
+        let Some(name) = c_string(name) else {
+            handle.set_error("entity name is null or not valid UTF-8");
+            return 0;
+        };
+        if name.trim().is_empty() {
+            handle.set_error("entity name is empty");
+            return 0;
+        }
+        handle.clear_error();
+        handle.engine.spawn(name)
+    })
 }
 
 /// # Safety
 /// `handle` must be a valid engine pointer and every pointer argument must be null or valid for its documented use.
 #[no_mangle]
 pub unsafe extern "C" fn vunes_engine_despawn(handle: *mut VunesEngine, id: u64) -> i32 {
-    let Some(handle) = engine_mut(handle) else {
-        return 0;
-    };
-    if handle.engine.despawn(id) {
-        handle.clear_error();
-        1
-    } else {
-        handle.set_error(format!("entity {id} does not exist"));
-        0
-    }
+    with_engine(handle, 0, |handle| {
+        if handle.engine.despawn(id) {
+            handle.clear_error();
+            1
+        } else {
+            handle.set_error(format!("entity {id} does not exist"));
+            0
+        }
+    })
 }
 
 /// # Safety
@@ -148,25 +154,24 @@ pub unsafe extern "C" fn vunes_engine_set_transform(
     scale_x: f32,
     scale_y: f32,
 ) -> i32 {
-    let Some(handle) = engine_mut(handle) else {
-        return 0;
-    };
-    let transform = Transform2D {
-        position: Vec2::new(x, y),
-        rotation,
-        scale: Vec2::new(scale_x, scale_y),
-    };
-    if !transform.is_finite() {
-        handle.set_error("transform contains non-finite values");
-        return 0;
-    }
-    if handle.engine.set_transform(id, transform) {
-        handle.clear_error();
-        1
-    } else {
-        handle.set_error(format!("entity {id} does not exist"));
-        0
-    }
+    with_engine(handle, 0, |handle| {
+        let transform = Transform2D {
+            position: Vec2::new(x, y),
+            rotation,
+            scale: Vec2::new(scale_x, scale_y),
+        };
+        if !transform.is_finite() {
+            handle.set_error("transform contains non-finite values");
+            return 0;
+        }
+        if handle.engine.set_transform(id, transform) {
+            handle.clear_error();
+            1
+        } else {
+            handle.set_error(format!("entity {id} does not exist"));
+            0
+        }
+    })
 }
 
 /// Writes `[x, y, rotation, scale_x, scale_y]` into `out` (5 floats).
@@ -178,31 +183,30 @@ pub unsafe extern "C" fn vunes_engine_get_transform(
     id: u64,
     out: *mut f32,
 ) -> i32 {
-    let Some(handle) = engine_mut(handle) else {
-        return 0;
-    };
-    if out.is_null() {
-        handle.set_error("out pointer is null");
-        return 0;
-    }
-    match handle.engine.world().transform(id) {
-        Some(transform) => {
-            let values = [
-                transform.position.x,
-                transform.position.y,
-                transform.rotation,
-                transform.scale.x,
-                transform.scale.y,
-            ];
-            ptr::copy_nonoverlapping(values.as_ptr(), out, values.len());
-            handle.clear_error();
-            1
+    with_engine(handle, 0, |handle| {
+        if out.is_null() {
+            handle.set_error("out pointer is null");
+            return 0;
         }
-        None => {
-            handle.set_error(format!("entity {id} does not exist"));
-            0
+        match handle.engine.world().transform(id) {
+            Some(transform) => {
+                let values = [
+                    transform.position.x,
+                    transform.position.y,
+                    transform.rotation,
+                    transform.scale.x,
+                    transform.scale.y,
+                ];
+                ptr::copy_nonoverlapping(values.as_ptr(), out, values.len());
+                handle.clear_error();
+                1
+            }
+            None => {
+                handle.set_error(format!("entity {id} does not exist"));
+                0
+            }
         }
-    }
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -222,47 +226,45 @@ pub unsafe extern "C" fn vunes_engine_set_sprite(
     a: f32,
     visible: i32,
 ) -> i32 {
-    let Some(handle) = engine_mut(handle) else {
-        return 0;
-    };
-    let Some(texture) = c_string(texture) else {
-        handle.set_error("sprite texture is null or not valid UTF-8");
-        return 0;
-    };
-    if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
-        handle.set_error("sprite size must be positive and finite");
-        return 0;
-    }
-    let sprite = vunes_core::Sprite {
-        texture,
-        size: Vec2::new(width, height),
-        layer,
-        color: vunes_core::Color::rgba(r, g, b, a).clamped(),
-        visible: visible != 0,
-    };
-    if handle.engine.set_sprite(id, Some(sprite)) {
-        handle.clear_error();
-        1
-    } else {
-        handle.set_error(format!("entity {id} does not exist"));
-        0
-    }
+    with_engine(handle, 0, |handle| {
+        let Some(texture) = c_string(texture) else {
+            handle.set_error("sprite texture is null or not valid UTF-8");
+            return 0;
+        };
+        if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
+            handle.set_error("sprite size must be positive and finite");
+            return 0;
+        }
+        let sprite = vunes_core::Sprite {
+            texture,
+            size: Vec2::new(width, height),
+            layer,
+            color: vunes_core::Color::rgba(r, g, b, a).clamped(),
+            visible: visible != 0,
+        };
+        if handle.engine.set_sprite(id, Some(sprite)) {
+            handle.clear_error();
+            1
+        } else {
+            handle.set_error(format!("entity {id} does not exist"));
+            0
+        }
+    })
 }
 
 /// # Safety
 /// `handle` must be a valid engine pointer and every pointer argument must be null or valid for its documented use.
 #[no_mangle]
 pub unsafe extern "C" fn vunes_engine_clear_sprite(handle: *mut VunesEngine, id: u64) -> i32 {
-    let Some(handle) = engine_mut(handle) else {
-        return 0;
-    };
-    if handle.engine.set_sprite(id, None) {
-        handle.clear_error();
-        1
-    } else {
-        handle.set_error(format!("entity {id} does not exist"));
-        0
-    }
+    with_engine(handle, 0, |handle| {
+        if handle.engine.set_sprite(id, None) {
+            handle.clear_error();
+            1
+        } else {
+            handle.set_error(format!("entity {id} does not exist"));
+            0
+        }
+    })
 }
 
 /// # Safety
@@ -272,23 +274,22 @@ pub unsafe extern "C" fn vunes_engine_load_scene_json(
     handle: *mut VunesEngine,
     json: *const c_char,
 ) -> i32 {
-    let Some(handle) = engine_mut(handle) else {
-        return 0;
-    };
-    let Some(json) = c_string(json) else {
-        handle.set_error("scene JSON is null or not valid UTF-8");
-        return 0;
-    };
-    match handle.engine.load_scene_json(&json) {
-        Ok(()) => {
-            handle.clear_error();
-            1
+    with_engine(handle, 0, |handle| {
+        let Some(json) = c_string(json) else {
+            handle.set_error("scene JSON is null or not valid UTF-8");
+            return 0;
+        };
+        match handle.engine.load_scene_json(&json) {
+            Ok(()) => {
+                handle.clear_error();
+                1
+            }
+            Err(error) => {
+                handle.set_error(error.to_string());
+                0
+            }
         }
-        Err(error) => {
-            handle.set_error(error.to_string());
-            0
-        }
-    }
+    })
 }
 
 /// Returns a NUL-terminated scene JSON string, or null on failure.
@@ -299,33 +300,32 @@ pub unsafe extern "C" fn vunes_engine_scene_json(
     handle: *mut VunesEngine,
     name: *const c_char,
 ) -> *mut c_char {
-    let Some(handle) = engine_mut(handle) else {
-        return ptr::null_mut();
-    };
-    let Some(name) = c_string(name) else {
-        handle.set_error("scene name is null or not valid UTF-8");
-        return ptr::null_mut();
-    };
-    match handle.engine.scene_json(name) {
-        Ok(json) => match CString::new(json) {
-            Ok(json) => {
-                handle.clear_error();
-                json.into_raw()
-            }
-            Err(_) => {
-                handle.set_error("scene JSON contains a NUL byte");
+    with_engine(handle, ptr::null_mut(), |handle| {
+        let Some(name) = c_string(name) else {
+            handle.set_error("scene name is null or not valid UTF-8");
+            return ptr::null_mut();
+        };
+        match handle.engine.scene_json(name) {
+            Ok(json) => match CString::new(json) {
+                Ok(json) => {
+                    handle.clear_error();
+                    json.into_raw()
+                }
+                Err(_) => {
+                    handle.set_error("scene JSON contains a NUL byte");
+                    ptr::null_mut()
+                }
+            },
+            Err(error) => {
+                handle.set_error(error.to_string());
                 ptr::null_mut()
             }
-        },
-        Err(error) => {
-            handle.set_error(error.to_string());
-            ptr::null_mut()
         }
-    }
+    })
 }
 
 /// # Safety
-/// `value` must come from `vunes_engine_scene_json` (or another Vunes string).
+/// `value` must come from `vunes_engine_scene_json` and must not be freed twice.
 #[no_mangle]
 pub unsafe extern "C" fn vunes_string_free(value: *mut c_char) {
     if value.is_null() {
@@ -335,16 +335,22 @@ pub unsafe extern "C" fn vunes_string_free(value: *mut c_char) {
 }
 
 /// Returns the last error message, or null when there is none.
+///
+/// The pointer is borrowed: it is valid until the next call on the same handle
+/// or until `vunes_engine_destroy`. Copy the string before calling again.
 /// # Safety
 /// `handle` must be a valid engine pointer and every pointer argument must be null or valid for its documented use.
 #[no_mangle]
 pub unsafe extern "C" fn vunes_engine_last_error(handle: *mut VunesEngine) -> *const c_char {
     match handle.as_ref() {
-        Some(handle) => handle
-            .error
-            .as_ref()
-            .map(|error| error.as_ptr())
-            .unwrap_or(ptr::null()),
+        Some(handle) => catch_unwind(AssertUnwindSafe(|| {
+            handle
+                .error
+                .as_ref()
+                .map(|error| error.as_ptr())
+                .unwrap_or(ptr::null())
+        }))
+        .unwrap_or(ptr::null()),
         None => ptr::null(),
     }
 }
