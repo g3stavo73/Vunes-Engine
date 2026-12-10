@@ -69,7 +69,8 @@ def load_credentials() -> tuple[str, str, str]:
     base = os.environ.get("GLM_BASE_URL", "").strip()
     model = os.environ.get("GLM_MODEL", "").strip()
     if not base:
-        base = OPENROUTER_BASE if source == "OPENROUTER_API_KEY" else ZAI_BASE
+        use_openrouter = source == "OPENROUTER_API_KEY" or key.startswith("sk-or-")
+        base = OPENROUTER_BASE if use_openrouter else ZAI_BASE
     if not model:
         model = OPENROUTER_MODEL if "openrouter" in base else ZAI_MODEL
     return key, base.rstrip("/"), model

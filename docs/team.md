@@ -32,7 +32,7 @@ scope and priorities.
 
 - Scope and product direction: the user.
 - Architecture: OpenHands, after Gemini review; divergence is documented.
-- Code-level review: Qwen first, Gemini when the change affects architecture.
+- Code-level review: GLM first, Qwen when offline, Gemini when the change affects architecture.
 
 ## How to consult
 
