@@ -36,7 +36,8 @@
 - Papéis (docs/team.md): OpenHands executa/testa/commita; Gemini arquiteto-revisor com acesso ao repo; GLM-5.3-Flash revisor profundo na nuvem; Qwen 14B fallback offline.
 - GLM-5.3-Flash (320B-A18B, 1M ctx, MIT weights) é cloud-only: não roda nos 15 GiB/4 vCPU. Helper `scripts/ask-glm.py` pronto (Z.ai ou OpenRouter), mas **sem chave** em 2026-12-09: endpoints retornam 401 e nenhuma chamada real foi validada. Falta o usuário fornecer `GLM_API_KEY` ou gravar `~/.vunes/glm.key`.
 - Qwen é fraco em estratégia e revisão profunda: em 2026-12-09 revisou `project.rs` e não achou bug concreto (só descreveu o código).
-- Parceria Gemini ativa (pedido do usuário em 2026-12-09): consultar em toda dúvida/bloqueio. Helper `scripts/ask-gemini.py`; contexto fixo `.openhands/gemini/context.md`; transcript `.openhands/gemini/transcript.md` (gitignored); chave em `~/.vunes/gemini.key` (600, fora do repo) ou `GEMINI_API_KEY`.
+- Antigravity CLI (`agy` 1.5.27) instalado em `~/.local/bin/agy` em 2026-12-09 (script oficial, SHA512 verificado). Helper `scripts/ask-antigravity.py` roda `agy -p --output-format json --mode plan`, anexa arquivos e loga transcript. **Sem chave**: `GEMINI_API_KEY` está vazia e `~/.vunes/` sumiu no reset do container; OAuth exige browser. Nada foi validado com resposta real.
+- Parceria Gemini ativa como fallback: `scripts/ask-gemini.py`; contexto `.openhands/gemini/context.md`; chave via `GEMINI_API_KEY` ou `~/.vunes/gemini.key` (atualmente ausente).
 - Modelos: `gemini-3.1-pro-preview` sem cota (429); `gemini-2.5-flash` deu 503; `gemini-3.8-flash` funciona. O script faz fallback automático.
 - Protocolo pedido pelo Gemini: enviar objetivo, restrições, evidência (logs exatos) e hipótese; ele questiona premissas e atua como advogado do diabo contra overengineering.
 - Consulta antiga (superada pelo brief do usuário): v0.1 2D em C++20/SDL3. A direção atual é Rust + C# (ver acima).

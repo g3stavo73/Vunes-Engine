@@ -6,14 +6,14 @@ scope and priorities.
 | Member | Best at | Limits | Role |
 | --- | --- | --- | --- |
 | **OpenHands** (executor) | Editing the repo, running compilers and tests, git, wiring crates and projects, verifying claims with real output | Single context window; must not invent APIs | Lead implementer. Writes code, builds, tests, commits. |
-| **Gemini** (architect/reviewer) | System-level trade-offs, scope control, spotting unrealistic plans, reviewing designs against the repository (has read-only file tools) | Network latency and quota; cannot run code | Second opinion on architecture and scope. Reviews before large changes. |
+| **Antigravity** (architect/reviewer) | System-level trade-offs, scope control, spotting unrealistic plans; reads the repository and plans in headless mode | Needs a Gemini API key or a prior interactive Google login; network latency | Second opinion on architecture and scope. Reviews before large changes. |
 | **GLM-5.3-Flash** (cloud reviewer) | Deep review of code and plans, 1M context, strong coding; can take several files at once | Needs an API key and network; costs cents per review | Third opinion on diffs and design. Receives files via `scripts/ask-glm.py --files`. |
 | **Qwen 2.5 Coder 14B** (offline fallback) | Free, offline, no key: quick Rust/C# idiom checks | 3.8 tok/s, no tools, weak at strategy | Fallback when there is no network or key. |
 
 ## Division of labour
 
 1. **Design** — OpenHands writes the problem in the format
-   `[OBJETIVO] / [ESTADO ATUAL] / [PROBLEMA] / [HIPÓTESE]` and asks Gemini.
+   `[OBJETIVO] / [ESTADO ATUAL] / [PROBLEMA] / [HIPÓTESE]` and asks Antigravity.
    Gemini reads the repository when needed and answers with trade-offs.
 2. **Decision** — OpenHands decides, records the decision in `docs/adr/`, and
    states explicitly where it diverges from Gemini.
@@ -37,7 +37,8 @@ scope and priorities.
 ## How to consult
 
 ```bash
-./scripts/ask-gemini.py "pergunta"                        # with repo access
+./scripts/ask-antigravity.py --files path/a.rs "..."      # agent with repo access
+./scripts/ask-gemini.py "pergunta"                        # Gemini API fallback
 ./scripts/ask-glm.py --files path/a.rs,path/b.cs "..."    # cloud deep review
 ./scripts/ask-qwen.py --files path/a.rs "..."             # offline fallback
 ```

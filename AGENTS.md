@@ -1,24 +1,37 @@
 # AGENTS.md
 
-## Parceria com o Gemini
+## Segunda opiniao: Antigravity (agy)
 
-O Gemini e' a segunda opiniao do projeto e trabalha em equipe com o agente.
-Consulte-o **sempre** que houver duvida, requisito ambiguo, decisao de arquitetura
-ou problema que nao fecha na primeira tentativa. O agente continua responsavel
-por executar, testar e manter o repositorio; o Gemini apenas aconselha.
+O Antigravity CLI (`agy`) e' a segunda opiniao do projeto: um agente oficial do
+Google que le o repositorio, planeja e responde em modo headless. Use-o **sempre**
+que houver duvida, requisito ambiguo, decisao de arquitetura ou problema que nao
+fecha na primeira tentativa. O agente OpenHands continua responsavel por executar,
+testar e manter o repositorio; o Antigravity apenas aconselha.
 
 ```bash
-./scripts/ask-gemini.py "pergunta objetiva, com o contexto necessario"
-echo "contexto longo + pergunta" | ./scripts/ask-gemini.py -
+./scripts/ask-antigravity.py "pergunta objetiva, com o contexto necessario"
+./scripts/ask-antigravity.py --files crates/vunes-ffi/src/lib.rs "revise este arquivo"
+echo "contexto longo + pergunta" | ./scripts/ask-antigravity.py -
+```
+
+- Instalado em `~/.local/bin/agy` (v1.5.27). Reinstale com o script oficial se o container for recriado.
+- Em headless ele exige `GEMINI_API_KEY` (modelProvider=gemini). Sem chave, o script falha rapido com instrucao.
+- Roda em `--mode plan` por padrao: analisa e recomenda, nao edita arquivos.
+- Contexto fixo em `.openhands/antigravity/context.md`; transcript em `.openhands/antigravity/transcript.md` (gitignored).
+- Traga a resposta separada da sua conclusao, e diga onde concorda ou diverge.
+
+### Fallback: Gemini API
+
+Se o `agy` nao estiver disponivel, use o cliente direto da API do Gemini:
+
+```bash
+./scripts/ask-gemini.py "pergunta"
 ./scripts/ask-gemini.py --model gemini-2.5-flash "pergunta"
 ```
 
-- A chave fica em `GEMINI_API_KEY` ou em `~/.vunes/gemini.key` (nunca no repositorio).
-- O contexto fixo do time esta em `.openhands/gemini/context.md` e e' enviado automaticamente.
-- As consultas ficam registradas em `.openhands/gemini/transcript.md`.
-- Se o Gemini falhar (cota/rede), tente outro modelo com `--model`; se nenhum funcionar,
-  avise o usuario e peca uma chave nova.
-- Traga a resposta do Gemini separada da sua conclusao, e diga onde concorda ou diverge.
+- A chave vem de `GEMINI_API_KEY` ou de `~/.vunes/gemini.key` (nunca no repositorio).
+- Contexto fixo em `.openhands/gemini/context.md`; transcript em `.openhands/gemini/transcript.md`.
+- Se falhar (cota/rede), tente outro modelo; se nenhum funcionar, peca uma chave nova ao usuario.
 
 ## Terceira opiniao: GLM-5.3-Flash (nuvem)
 
