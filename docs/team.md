@@ -7,7 +7,8 @@ scope and priorities.
 | --- | --- | --- | --- |
 | **OpenHands** (executor) | Editing the repo, running compilers and tests, git, wiring crates and projects, verifying claims with real output | Single context window; must not invent APIs | Lead implementer. Writes code, builds, tests, commits. |
 | **Gemini** (architect/reviewer) | System-level trade-offs, scope control, spotting unrealistic plans, reviewing designs against the repository (has read-only file tools) | Network latency and quota; cannot run code | Second opinion on architecture and scope. Reviews before large changes. |
-| **Qwen 2.5 Coder 14B** (local reviewer) | Fast, free, offline review of small diffs: Rust/C# idioms, obvious logic bugs, unsafe/FFI mistakes | 3.8 tok/s, no tools, no repository access beyond pasted snapshots; weak at strategy | Diff reviewer. Receives files via `scripts/ask-qwen.py --files`. |
+| **GLM-5.3-Flash** (cloud reviewer) | Deep review of code and plans, 1M context, strong coding; can take several files at once | Needs an API key and network; costs cents per review | Third opinion on diffs and design. Receives files via `scripts/ask-glm.py --files`. |
+| **Qwen 2.5 Coder 14B** (offline fallback) | Free, offline, no key: quick Rust/C# idiom checks | 3.8 tok/s, no tools, weak at strategy | Fallback when there is no network or key. |
 
 ## Division of labour
 
@@ -18,9 +19,10 @@ scope and priorities.
    states explicitly where it diverges from Gemini.
 3. **Implementation** — OpenHands writes the smallest coherent change, keeps the
    build green, and adds tests.
-4. **Review** — for non-trivial diffs, OpenHands sends the changed files to Qwen
-   with a concrete checklist (ownership, FFI safety, error handling, idioms).
-   Qwen's comments are advisory; OpenHands verifies each claim before applying.
+4. **Review** — for non-trivial diffs, OpenHands sends the changed files to GLM
+   (or Qwen offline) with a concrete checklist (ownership, FFI safety, error
+   handling, idioms). Comments are advisory; OpenHands verifies each claim
+   before applying.
 5. **Verification** — `cargo fmt --check`, `cargo clippy -D warnings`,
    `cargo test --workspace`, `dotnet test`, plus a real run when the change is
    user-visible.
@@ -35,8 +37,9 @@ scope and priorities.
 ## How to consult
 
 ```bash
-./scripts/ask-gemini.py "pergunta"                      # with repo access
-./scripts/ask-qwen.py --files path/a.rs,path/b.cs "..."  # local snapshot review
+./scripts/ask-gemini.py "pergunta"                        # with repo access
+./scripts/ask-glm.py --files path/a.rs,path/b.cs "..."    # cloud deep review
+./scripts/ask-qwen.py --files path/a.rs "..."             # offline fallback
 ```
 
 ## Known divergence (recorded)

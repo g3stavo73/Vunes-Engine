@@ -20,10 +20,28 @@ echo "contexto longo + pergunta" | ./scripts/ask-gemini.py -
   avise o usuario e peca uma chave nova.
 - Traga a resposta do Gemini separada da sua conclusao, e diga onde concorda ou diverge.
 
-## Terceira opiniao: Qwen local
+## Terceira opiniao: GLM-5.3-Flash (nuvem)
 
-Para revisao de codigo, arquitetura e depuracao, consulte tambem o Qwen local
-(Qwen2.5-Coder-14B-Instruct Q4_K_M, gratis, sem rede):
+O GLM-5.3-Flash (Z.ai/OpenRouter, 320B-A18B, contexto de 1M) e' a terceira opiniao
+do time: revisao profunda de codigo e arquitetura, com espaco para colar varios
+arquivos. Precisa de chave de API; sem chave o script falha com instrucao clara.
+
+```bash
+./scripts/ask-glm.py "pergunta"
+./scripts/ask-glm.py --files crates/vunes-ffi/src/lib.rs "revise este arquivo"
+```
+
+- Chave em `GLM_API_KEY` (ou `ZAI_API_KEY`/`OPENROUTER_API_KEY`) ou em
+  `~/.vunes/glm.key` (chmod 600, nunca no repositorio).
+- Endpoint padrao Z.ai; com chave OpenRouter usa `https://openrouter.ai/api/v1`.
+  `GLM_BASE_URL` e `GLM_MODEL` sobrescrevem.
+- Contexto fixo `.openhands/glm/context.md`; consultas em `.openhands/glm/transcript.md` (gitignored).
+- Custo de referencia: ~US$0,15/1M entrada e US$0,50/1M saida na Z.ai; uma revisao custa centavos.
+- Se a chave faltar, expirar (401) ou estourar cota, avise o usuario e use o fallback local.
+
+### Fallback local: Qwen
+
+Sem rede ou sem chave, use o Qwen local (gratis, offline):
 
 ```bash
 ./scripts/ask-qwen.py "pergunta"
@@ -31,13 +49,10 @@ Para revisao de codigo, arquitetura e depuracao, consulte tambem o Qwen local
 QWEN_MODEL=/var/tmp/models/qwen2.5-coder-7b-q4km.gguf ./scripts/ask-qwen.py "pergunta rapida"
 ```
 
-- O servidor e' gerenciado por `scripts/qwen-server.sh` (`start|stop|status`, porta 8081).
-- Modelos em `/var/tmp/models/`: 14B Q4_K_M (padrao, ~3.8 tok/s) e 7B Q4_K_M (rapido, ~5.9 tok/s).
-- Sem tool calling: anexe os arquivos com `--files` (snapshot somente leitura).
-- Contexto fixo em `.openhands/qwen/context.md`; consultas em `.openhands/qwen/transcript.md`.
-
-Quando houver divergencia entre as tres opinioes, apresente as posicoes e decida
-explicitamente, sem esconder o conflito.
+- Servidor gerenciado por `scripts/qwen-server.sh` (`start|stop|status`, porta 8081).
+- Modelos em `/var/tmp/models/`: 14B Q4_K_M (padrao) e 7B Q4_K_M (rapido).
+- Sem tool calling: anexe arquivos com `--files`. Use o 7B para arquivos grandes.
+- `/var/tmp` e' efemero: rodar `scripts/setup-qwen.sh` se o container for recriado.
 
 ## Projeto
 
